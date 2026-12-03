@@ -21,7 +21,7 @@ npm run build                      # tipos + build em dist/
 npm run medir -- optica a=120 x.prova=1          # grandezas sem renderizador
 node scripts/captura.mjs http://127.0.0.1:5173/ <pasta> '#/optica?f=1&e=1&a=150'
 node scripts/desempenho.mjs        # reescreve docs/desempenho.md
-node scripts/artefato.mjs <pasta>  # build → página + arquivos para Artifact do claude.ai
+node scripts/artefato.mjs <pasta> [experimento]  # build → página + arquivos para Artifact (abre no experimento dado)
 ```
 
 ## Regras de arquitetura

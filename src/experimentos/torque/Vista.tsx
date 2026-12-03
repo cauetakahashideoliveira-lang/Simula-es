@@ -82,7 +82,7 @@ function Transporte({ motor }: { motor: MotorTorque }) {
   );
 }
 
-function SeletorCena({ motor }: { motor: MotorTorque }) {
+function SeletorCena({ motor, convite }: { motor: MotorTorque; convite: PropsVista['convite'] }) {
   const c = motor.sessao.valores.value.cena as NomeCena;
   return (
     <div class="seletor-cena" onPointerDown={(e) => e.stopPropagation()}>
@@ -90,7 +90,11 @@ function SeletorCena({ motor }: { motor: MotorTorque }) {
         rotulo="Exemplo"
         valor={c}
         opcoes={[{ valor: 'gangorra', rotulo: 'Gangorra' }, { valor: 'porta', rotulo: 'Porta' }]}
-        onMudar={(x) => motor.trocarCena(x)}
+        onMudar={(x) => {
+          // o convite da predefinição fala da outra cena
+          convite.value = null;
+          motor.trocarCena(x);
+        }}
       />
     </div>
   );
@@ -206,7 +210,7 @@ export default function VistaTorque({ sessao, acoes, convite }: PropsVista<Soluc
             <button aria-label="Fechar" onClick={(e) => { e.stopPropagation(); convite.value = null; }}>×</button>
           </div>
         )}
-        {motor && <SeletorCena motor={motor} />}
+        {motor && <SeletorCena motor={motor} convite={convite} />}
         {motor && <Transporte motor={motor} />}
         {motor && <Descricao motor={motor} />}
       </div>

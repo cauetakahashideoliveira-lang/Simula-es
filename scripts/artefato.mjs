@@ -2,7 +2,7 @@
  * Prepara o build para ser publicado como Artifact no claude.ai (rota
  * alternativa ao GitHub Pages: abre no iPad sem configurar nada no GitHub).
  *
- *   npx vite build && node scripts/artefato.mjs [pastaDeSaida]
+ *   npx vite build && node scripts/artefato.mjs [pastaDeSaida] [experimentoInicial]
  *
  * Gera `<saida>/estudio-de-simulacoes.html` (só o conteúdo da página; o
  * claude.ai acrescenta o esqueleto) e `<saida>/arquivos.json`, o mapa
@@ -12,6 +12,8 @@ import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 const saida = resolve(process.argv[2] ?? 'relatorios/artefato');
+// experimento aberto quando o link não traz nenhum (ex.: torque)
+const inicial = process.argv[3] ?? '';
 const dist = resolve('dist');
 const html = readFileSync(`${dist}/index.html`, 'utf8');
 const js = html.match(/<script[^>]+src="\.\/(assets\/[^"]+\.js)"/)?.[1];
@@ -19,6 +21,7 @@ const css = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="\.\/(assets\
 if (!js) throw new Error('não encontrei o script principal em dist/index.html — rode `npx vite build` antes');
 
 const pagina = `<title>Estúdio de simulações</title>
+${inicial ? `<meta name="experimento-inicial" content="${inicial.replace(/[^a-z0-9-]/gi, '')}">\n` : ''}
 <style>
   /* estúdio de bancada: uma única aparência, escura, por escolha (a luz é o assunto) */
   :root { color-scheme: dark; --fundo: #05070a; }
