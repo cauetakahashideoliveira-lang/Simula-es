@@ -10,11 +10,10 @@ import { Medida, useTamanho } from '../../ui/componentes';
 import { cores } from '../../ui/tema';
 import type { MotorTorque, Tentativa } from './motor';
 import { paramGangorra, paramPorta } from './definicao';
-import { G, PORTA, bracoPorta, normalChao, torquePorta, torquesGangorra } from './modelo';
-import { COR_CARGA, COR_FORCA, COR_NORMAL, COR_TORQUE_PORTA } from './cena';
+import { PORTA, bracoPorta, normalChao, torquePorta, torquesGangorra } from './modelo';
+import { COR_CARGA, COR_FORCA, COR_NORMAL, COR_TORQUE_PORTA, INDICE, fundoGangorra } from './cena';
 
-/** meia barra (↺ ou ↻) em N·m: o maior torque possível em cada cena */
-const FUNDO_G = 80 * G * 2;
+/** meia barra (↺ ou ↻) em N·m na porta: o maior torque possível; na gangorra, ver fundoGangorra */
 const FUNDO_P = 40 * PORTA.W;
 
 type Segmento = { valor: number; cor: string; nome: string; contorno?: boolean };
@@ -85,9 +84,15 @@ function InstrGangorra({ motor }: { motor: MotorTorque }) {
   const p = paramGangorra(v);
   const e = motor.gangorra;
   const t = torquesGangorra(p, e.phi);
+  const fundo = fundoGangorra(torquesGangorra(p, 0));
   const nc = normalChao(p, e.phi);
-  const anti: Segmento[] = [{ valor: t.t1, cor: COR_CARGA[0], nome: 'peso da esquerda' }];
-  const hor: Segmento[] = [{ valor: t.t2, cor: COR_CARGA[1], nome: 'peso da direita' }];
+  const duas = p.cargas.length === 2;
+  const nomes = p.cargas.map((q, i) => (duas ? (i === 0 ? 'peso da esquerda' : 'peso da direita') : `P${INDICE[i]} · ${fmtFixo(q.m, 0)} kg`));
+  const anti: Segmento[] = [];
+  const hor: Segmento[] = [];
+  t.porCarga.forEach((tau, i) => {
+    if (tau !== 0) (tau > 0 ? anti : hor).push({ valor: tau, cor: COR_CARGA[i], nome: nomes[i] });
+  });
   if (nc.N > 0) (nc.torque > 0 ? anti : hor).push({ valor: nc.torque, cor: COR_NORMAL, nome: 'normal do chão' });
   const somaTotal = t.soma + nc.torque;
   const presa = motor.presa.value;
@@ -99,18 +104,26 @@ function InstrGangorra({ motor }: { motor: MotorTorque }) {
   return (
     <div class="corpo">
       <div class="balanca-area">
-        <Balanca anti={anti} horario={hor} fundo={FUNDO_G} legenda={`Torques: ${fmtTau(t.t1)} anti-horário, ${fmtTau(t.t2)} horário`} />
+        <Balanca anti={anti} horario={hor} fundo={fundo} legenda={`Torques: ${fmtTau(t.anti)} anti-horário, ${fmtTau(t.horario)} horário`} />
         <div class="legenda">
-          <Chave cor={COR_CARGA[0]} texto="peso da esquerda" />
-          <Chave cor={COR_CARGA[1]} texto="peso da direita" />
+          {nomes.map((n, i) => <Chave cor={COR_CARGA[i]} texto={n} />)}
           {nc.N > 0 && <Chave cor={COR_NORMAL} texto="normal do chão" />}
         </div>
         <p class="frase" data-frase>{frase}</p>
       </div>
       <div class="lateral">
         <div class="medidas">
-          <Medida simbolo="\tau_1" nome="esquerda" valor={fmtFixo(t.t1, 0)} unidade="N·m" />
-          <Medida simbolo="\tau_2" nome="direita" valor={fmtFixo(t.t2, 0)} unidade="N·m" />
+          {duas ? (
+            <>
+              <Medida simbolo="\tau_1" nome="esquerda" valor={fmtFixo(t.porCarga[0], 0)} unidade="N·m" />
+              <Medida simbolo="\tau_2" nome="direita" valor={fmtFixo(t.porCarga[1], 0)} unidade="N·m" />
+            </>
+          ) : (
+            <>
+              <Medida simbolo="\tau_{\circlearrowleft}" nome="anti-horários" valor={fmtFixo(t.anti, 0)} unidade="N·m" />
+              <Medida simbolo="\tau_{\circlearrowright}" nome="horários" valor={fmtFixo(t.horario, 0)} unidade="N·m" />
+            </>
+          )}
           <Medida simbolo="\Sigma\tau" nome="soma" valor={fmtFixo(somaTotal, 0)} unidade="N·m" destaque />
           <Medida simbolo="\varphi" nome="inclinação" valor={fmtFixo((e.phi * 180) / Math.PI, 1)} unidade="°" />
         </div>

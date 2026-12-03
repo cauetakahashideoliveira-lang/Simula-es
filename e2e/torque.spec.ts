@@ -66,6 +66,31 @@ test.describe('torque', () => {
     await expect(page.locator('[data-frase]')).toContainText('não começa a girar');
   });
 
+  test('três corpos: a carga 3 atravessa o apoio e equilibra a gangorra', async ({ page, hasTouch }) => {
+    // 30 kg a 1 m contra 20 kg a 2 m; a carga 3 (20 kg) espera fora da tábua até ser escolhida
+    await abrirTorque(page, '#/torque?f=1&e=1&cena=gangorra&m1=30&d1=1&m2=20&d2=2&m3=20&x3=0.5');
+    expect(await page.evaluate(() => (window as any).__estudio.cena.posicoesAlcas().length)).toBe(2);
+    await page.locator('[data-corpos]').getByRole('button', { name: '3' }).click();
+    expect((await valores(page)).corpos).toBe(3);
+    expect(await page.evaluate(() => (window as any).__estudio.cena.posicoesAlcas().length)).toBe(3);
+    // à direita, ela soma: 40 + 10 contra 30
+    await expect(page.locator('.legenda')).toContainText('P₃ · 20 kg');
+    const esc = await page.evaluate(() => (window as any).__estudio.cena.escala);
+    const p = await alca(page, 'carga3');
+    // de +0,5 m para −0,5 m: 30·1 + 20·0,5 = 20·2
+    await arrastar(page, !!hasTouch, p, { x: p.x - 1.0 * esc, y: p.y }, 16);
+    expect((await valores(page)).x3).toBeCloseTo(-0.5, 10);
+    await page.evaluate(() => (window as any).__estudio.sessao.desfazer());
+    expect((await valores(page)).x3).toBe(0.5);
+    await page.evaluate(() => (window as any).__estudio.sessao.refazer());
+    await page.locator('[data-acao]').click();
+    await page.waitForTimeout(800);
+    const e = await estado(page);
+    expect(e.presa).toBe(false);
+    expect(e.phiG).toBe(0);
+    await expect(page.locator('[data-frase]')).toContainText('não começa a girar');
+  });
+
   test('pausar congela a gangorra no meio da descida; continuar retoma do mesmo ponto', async ({ page }) => {
     await abrirTorque(page, '#/torque?f=1&e=1&cena=gangorra&m1=40&d1=1.1&m2=40&d2=1');
     await page.locator('[data-acao]').click();

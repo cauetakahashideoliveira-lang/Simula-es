@@ -15,8 +15,10 @@
  *  - tábua rígida e uniforme, de comprimento L e massa M, apoiada no meio;
  *    o eixo passa pela linha da tábua, então a tábua sozinha está em
  *    equilíbrio em qualquer ângulo (equilíbrio indiferente);
- *  - carga 1 à esquerda, a d₁ do apoio (posição s₁ = −d₁ ao longo da tábua);
- *    carga 2 à direita, a d₂ (s₂ = +d₂). Cargas pontuais sobre a linha da tábua;
+ *  - cargas pontuais sobre a linha da tábua, na posição x medida ao longo
+ *    dela a partir do apoio (x < 0 à esquerda, x > 0 à direita). Na interface,
+ *    a carga 1 fica à esquerda (x₁ = −d₁), a carga 2 à direita (x₂ = +d₂) e as
+ *    cargas 3 a 5, quando presentes, em qualquer posição;
  *  - φ > 0 (anti-horário) abaixa a ponta ESQUERDA. A tábua para ao tocar o
  *    chão em |φ| = φ_máx = asen(h / (L/2)); o choque não quica (ω → 0);
  *  - apoiada no chão, a força normal na ponta completa o equilíbrio.
@@ -47,62 +49,77 @@ export const TABUA = {
 /** ângulo em que uma ponta da tábua toca o chão (rad) */
 export const PHI_MAX_G = Math.asin(TABUA.h / (TABUA.L / 2));
 
-export interface ParamGangorra {
-  /** massa da carga da esquerda (kg) */
-  m1: number;
-  /** distância da carga da esquerda ao apoio (m, ≥ 0) */
-  d1: number;
-  /** massa da carga da direita (kg) */
-  m2: number;
-  /** distância da carga da direita ao apoio (m, ≥ 0) */
-  d2: number;
+export interface Carga {
+  /** massa (kg) */
+  m: number;
+  /** posição ao longo da tábua, a partir do apoio (m): negativa à esquerda */
+  x: number;
 }
 
-/** momento de inércia em relação ao eixo (kg·m²) */
+export interface ParamGangorra {
+  cargas: Carga[];
+}
+
+/** momento de inércia em relação ao eixo (kg·m²): tábua + Σ m·x² */
 export function inerciaGangorra(p: ParamGangorra): number {
-  return (TABUA.M * TABUA.L * TABUA.L) / 12 + p.m1 * p.d1 * p.d1 + p.m2 * p.d2 * p.d2;
+  let I = (TABUA.M * TABUA.L * TABUA.L) / 12;
+  for (const q of p.cargas) I += q.m * q.x * q.x;
+  return I;
 }
 
 export interface TorquesGangorra {
-  /** torque do peso da carga 1 (N·m, ≥ 0: anti-horário) */
-  t1: number;
-  /** torque do peso da carga 2 (N·m, ≤ 0: horário) */
-  t2: number;
+  /** torque do peso de cada carga (N·m, na ordem de p.cargas): + anti-horário, − horário */
+  porCarga: number[];
+  /** soma dos torques anti-horários (≥ 0) e dos horários (≤ 0) dos pesos (N·m) */
+  anti: number;
+  horario: number;
   /** soma dos torques dos pesos (N·m) */
   soma: number;
-  /** braços de alavanca dos pesos: distância horizontal entre o eixo e a vertical de cada carga (m) */
-  braco1: number;
-  braco2: number;
+  /** braço de alavanca de cada peso: distância horizontal entre o eixo e a vertical da carga (m) */
+  bracos: number[];
 }
 
 /**
- * m₁d₁ − m₂d₂ (kg·m). Diferenças abaixo de 1e−9 do total são arredondamento de
- * ponto flutuante dos valores digitados (ex.: 40 × 1,2 contra 20 × 2,4) e valem
- * zero: cargas equilibradas dão torque resultante exatamente nulo.
+ * −Σ m·x (kg·m): positivo quando as cargas puxam a esquerda para baixo.
+ * Diferenças abaixo de 1e−9 de Σ|m·x| são arredondamento de ponto flutuante
+ * dos valores digitados (ex.: 40 × 1,2 contra 20 × 2,4) e valem zero: cargas
+ * equilibradas dão torque resultante exatamente nulo.
  */
 export function desequilibrio(p: ParamGangorra): number {
-  const a = p.m1 * p.d1;
-  const b = p.m2 * p.d2;
-  const d = a - b;
-  return Math.abs(d) <= 1e-9 * (a + b) ? 0 : d;
+  let d = 0;
+  let total = 0;
+  for (const q of p.cargas) {
+    d -= q.m * q.x;
+    total += Math.abs(q.m * q.x);
+  }
+  return Math.abs(d) <= 1e-9 * total ? 0 : d;
 }
 
 /**
- * Torques dos pesos com a tábua no ângulo φ. O peso é vertical, então o
- * braço de alavanca é a distância horizontal d·cos φ.
+ * Torques dos pesos com a tábua no ângulo φ. A carga na posição x está em
+ * (x cos φ, x sen φ) e o peso é (0, −m g): τ = −m·g·x·cos φ. O braço de
+ * alavanca é a distância horizontal |x|·cos φ.
  */
 export function torquesGangorra(p: ParamGangorra, phi: number): TorquesGangorra {
   const c = Math.cos(phi);
-  const t1 = p.m1 * G * p.d1 * c;
-  const t2 = -p.m2 * G * p.d2 * c;
+  // + 0 transforma −0 (carga sobre o eixo) em 0
+  const porCarga = p.cargas.map((q) => -q.m * G * q.x * c + 0);
+  let anti = 0;
+  let horario = 0;
+  for (const t of porCarga) {
+    if (t > 0) anti += t;
+    else horario += t;
+  }
   const soma = G * c * desequilibrio(p);
-  return { t1, t2, soma, braco1: p.d1 * c, braco2: p.d2 * c };
+  return { porCarga, anti, horario, soma, bracos: p.cargas.map((q) => Math.abs(q.x) * c) };
 }
 
 /** energia potencial gravitacional das cargas, com zero na tábua horizontal (J) */
 export function potencialGangorra(p: ParamGangorra, phi: number): number {
-  // altura da carga 1: s₁·sen φ = −d₁ sen φ; da carga 2: +d₂ sen φ
-  return G * Math.sin(phi) * (p.m2 * p.d2 - p.m1 * p.d1);
+  // altura da carga na posição x: x·sen φ
+  let mx = 0;
+  for (const q of p.cargas) mx += q.m * q.x;
+  return G * Math.sin(phi) * mx;
 }
 
 export interface EstadoRot {

@@ -43,14 +43,19 @@ A revisão independente também corrigiu um erro meu: eu havia escrito que a seg
 | Tempo até a ponta tocar o chão | **quadratura independente** de √(I/2gk)·∫dφ/√sen φ (Simpson, 4000 intervalos, sem a singularidade) | atraso ≤ 1 passo (1 ms) | [−0,1; +1,1] ms |
 | Energia na descida (sem atrito) | ½Iω² + U, com U escrito no teste | < 10⁻⁵ J | 10⁻⁵ J |
 | Apoiada no chão: τ₁ + τ₂ + τ_normal = 0 | produto vetorial escrito no teste | < 10⁻⁹ N·m | 9 casas |
+| Três corpos: 30·1 + 20·0,5 = 20·2 não gira; cargas do mesmo lado somam torques de mesmo sinal | Σ m·x escrito no teste | φ = ω = 0 exatos após 30 s | igualdade exata |
+| Carga sobre o eixo: torque +0, inércia e tempo de queda iguais aos sem ela | invariante (braço zero) | igualdade exata | — |
+| Cinco corpos: tempo até o chão | mesma quadratura, com I = ML²/12 + Σ m x² e k = \|Σ m x\| escritos no teste | atraso ≤ 1 passo | [−0,1; +1,1] ms |
+| Quatro corpos (um do outro lado): energia; três corpos: normal do chão fecha os torques | U = g sen φ Σ m x escrito no teste; produto vetorial | < 10⁻⁵ J; < 10⁻⁹ N·m | — |
+| Número de corpos, links antigos (sem `corpos` → duas cargas) e as predefinições "terceiro" e "cinco" | valores e sinais escritos no teste | igualdade exata | — |
 
-No navegador (`e2e/torque.spec.ts`): soltar a gangorra desequilibrada e vê-la parar no chão do lado certo; arrastar a carga até equilibrar (uma entrada de desfazer) e vê-la parada ao soltar; pausar e continuar do mesmo ângulo; tempos de abertura da porta com r = 0,8 e 0,4 m na razão √2 e na tabela; θ = 0° sem movimento; arrastar a ponta da seta para 45° e 20 N e o ponto para r = 0,45 m, com o braço r·sen θ = 0,32 m na conta; trocar de cena preservando o estado de cada uma.
+No navegador (`e2e/torque.spec.ts`): soltar a gangorra desequilibrada e vê-la parar no chão do lado certo; arrastar a carga até equilibrar (uma entrada de desfazer) e vê-la parada ao soltar; pausar e continuar do mesmo ângulo; tempos de abertura da porta com r = 0,8 e 0,4 m na razão √2 e na tabela; θ = 0° sem movimento; arrastar a ponta da seta para 45° e 20 N e o ponto para r = 0,45 m, com o braço r·sen θ = 0,32 m na conta; trocar de cena preservando o estado de cada uma; escolher 3 corpos no painel e arrastar a carga 3 por cima do apoio, de +0,5 m a −0,5 m, até equilibrar (uma entrada de desfazer) e vê-la parada ao soltar.
 
 ## Estado e reprodução (`tests/nucleo.test.ts`, e2e)
 
 Link e arquivo JSON fazem a viagem de ida e volta devolvendo os **mesmos doubles**, e portanto as mesmas medidas, nos dois experimentos. Nos testes de navegador o link é aberto numa sessão nova (sem armazenamento compartilhado) e compara parâmetros, extras, medidas e enquadramento por igualdade exata; nos osciladores, o instante (`passos`) e o estado naquele instante.
 
-## Navegador (`e2e/`, 105 testes em 3 projetos)
+## Navegador (`e2e/`, 108 testes em 3 projetos)
 
 Gestos reais enviados pelo protocolo do Chromium (toque de um e dois dedos) e pelo mouse: arrastar a borda do espelho, o anteparo (pelo pegador e pela linha), o ponto de incidência; tocar num raio; pinça em torno do foco; trocar só a superfície preservando abertura, anteparo, feixe, enquadramento e escala do gráfico; estados A/B; campo numérico com vírgula, domínio e entrada inválida; zoom de 2×10⁶ px/mm; exportação de PNG, CSV e JSON; rotação do tablet; modo de compatibilidade sem WebGL de ponto flutuante; puxar uma massa; tocar, pausar, passo; voltar no tempo pelo gráfico; comparação com o estado guardado nos quatro instrumentos, com os números do outro estado; descrição textual da cena para leitores de tela; funcionamento sem rede depois da primeira visita (service worker), inclusive do experimento que ainda não tinha sido aberto.
 

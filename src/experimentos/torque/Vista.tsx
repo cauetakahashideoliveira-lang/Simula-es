@@ -54,7 +54,12 @@ function Descricao({ motor }: { motor: MotorTorque }) {
   } else {
     const p = paramGangorra(v);
     const t = torquesGangorra(p, motor.gangorra.phi);
-    txt = `Gangorra ${motor.presa.value ? 'presa' : 'solta'}, inclinada ${fmtFixo((motor.gangorra.phi * 180) / Math.PI, 1)}°. ${fmtFixo(p.m1, 0)} kg a ${fmtFixo(p.d1, 2)} m à esquerda, torque ${fmtFixo(t.t1, 0)} N·m anti-horário; ${fmtFixo(p.m2, 0)} kg a ${fmtFixo(p.d2, 2)} m à direita, torque ${fmtFixo(-t.t2, 0)} N·m horário.`;
+    const cargas = p.cargas.map((q, i) => {
+      const onde = q.x === 0 ? 'sobre o apoio' : `a ${fmtFixo(Math.abs(q.x), 2)} m à ${q.x < 0 ? 'esquerda' : 'direita'}`;
+      const giro = t.porCarga[i] > 0 ? 'anti-horário' : t.porCarga[i] < 0 ? 'horário' : '';
+      return `carga ${i + 1}, ${fmtFixo(q.m, 0)} kg ${onde}, torque ${fmtFixo(Math.abs(t.porCarga[i]), 0)} N·m${giro ? ' ' + giro : ''}`;
+    });
+    txt = `Gangorra ${motor.presa.value ? 'presa' : 'solta'}, inclinada ${fmtFixo((motor.gangorra.phi * 180) / Math.PI, 1)}°, com ${p.cargas.length} corpos: ${cargas.join('; ')}.`;
   }
   return <p class="sr-only" aria-live="polite" id="descricao-cena-torque">{txt}</p>;
 }
@@ -103,6 +108,7 @@ function SeletorCena({ motor, convite }: { motor: MotorTorque; convite: PropsVis
 function Painel({ sessao, motor }: { sessao: S; motor: MotorTorque }) {
   const [aba, setAba] = useState<'controles' | 'explicar'>('controles');
   const cena = sessao.valores.value.cena as NomeCena;
+  const corpos = sessao.valores.value.corpos as number;
   return (
     <aside class="painel">
       <div class="abas" role="tablist">
@@ -128,14 +134,30 @@ function Painel({ sessao, motor }: { sessao: S; motor: MotorTorque }) {
         ) : (
           <>
             {sessao.avisos.value.length > 0 && <div class="aviso">{sessao.avisos.value[0].mensagem}</div>}
-            <Secao titulo="Carga da esquerda" classe="azul">
+            <Secao titulo="Corpos sobre a tábua">
+              <div class="corpos" data-corpos>
+                <Segmentado<string>
+                  rotulo="Número de corpos"
+                  valor={String(corpos)}
+                  opcoes={[2, 3, 4, 5].map((n) => ({ valor: String(n), rotulo: String(n) }))}
+                  onMudar={(x) => sessao.definir({ corpos: Number(x) })}
+                />
+              </div>
+            </Secao>
+            <Secao titulo="Carga 1, à esquerda" classe="azul">
               <Param sessao={sessao} id="m1" />
               <Param sessao={sessao} id="d1" />
             </Secao>
-            <Secao titulo="Carga da direita" classe="âmbar">
+            <Secao titulo="Carga 2, à direita" classe="âmbar">
               <Param sessao={sessao} id="m2" />
               <Param sessao={sessao} id="d2" />
             </Secao>
+            {[3, 4, 5].filter((k) => k <= corpos).map((k) => (
+              <Secao titulo={`Carga ${k}`} classe={['rosa', 'verde', 'violeta'][k - 3]}>
+                <Param sessao={sessao} id={`m${k}`} />
+                <Param sessao={sessao} id={`x${k}`} dica={k === 3} />
+              </Secao>
+            ))}
             <div class="dica-painel solta">Arraste as cargas pela tábua na cena. As distâncias andam de 5 em 5 cm.</div>
           </>
         )}

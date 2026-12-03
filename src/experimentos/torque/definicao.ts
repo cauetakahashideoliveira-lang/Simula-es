@@ -19,6 +19,23 @@ export const DT = 0.001;
 
 export type NomeCena = 'gangorra' | 'porta';
 
+/** número máximo de cargas sobre a gangorra */
+export const MAX_CORPOS = 5;
+
+/** cargas 3 a 5: número, massa padrão (kg) e posição padrão (m) */
+const EXTRAS: [number, number, number][] = [
+  [3, 10, -1.5],
+  [4, 25, 0.6],
+  [5, 15, -0.55],
+];
+
+/** parâmetro que guarda a posição da carga i (0, 1, … na ordem de p.cargas) e o sinal que a converte em x */
+export function campoPosicao(i: number): { id: string; sinal: -1 | 1; min: number; max: number } {
+  if (i === 0) return { id: 'd1', sinal: -1, min: 0.1, max: 2 };
+  if (i === 1) return { id: 'd2', sinal: 1, min: 0.1, max: 2 };
+  return { id: `x${i + 1}`, sinal: 1, min: -2, max: 2 };
+}
+
 export const parametros: EspecParam[] = [
   { tipo: 'opcao', id: 'cena', rotulo: 'Exemplo', opcoes: [{ valor: 'gangorra', rotulo: 'Gangorra' }, { valor: 'porta', rotulo: 'Porta' }],
     padrao: 'gangorra', classe: 'fisico', grupo: 'Cena' },
@@ -28,6 +45,13 @@ export const parametros: EspecParam[] = [
     descricao: 'Medida ao longo da tábua, do apoio até o centro da carga.' },
   { tipo: 'numero', id: 'm2', rotulo: 'Carga da direita', simbolo: 'm_2', unidade: 'kg', min: 5, max: 80, passo: 5, padrao: 20, casas: 0, classe: 'fisico', grupo: 'Gangorra' },
   { tipo: 'numero', id: 'd2', rotulo: 'Distância ao apoio', simbolo: 'd_2', unidade: 'm', min: 0.1, max: 2, passo: 0.05, padrao: 2, casas: 2, classe: 'fisico', grupo: 'Gangorra' },
+  { tipo: 'numero', id: 'corpos', rotulo: 'Número de corpos', simbolo: 'N', unidade: '', min: 2, max: MAX_CORPOS, passo: 1, padrao: 2, casas: 0, inteiro: true, classe: 'fisico', grupo: 'Gangorra',
+    descricao: 'Quantas cargas há sobre a tábua. As cargas 3 a 5 podem ficar em qualquer lado.' },
+  ...EXTRAS.flatMap(([k, m, x]): EspecParam[] => [
+    { tipo: 'numero', id: `m${k}`, rotulo: `Carga ${k}`, simbolo: `m_${k}`, unidade: 'kg', min: 5, max: 80, passo: 5, padrao: m, casas: 0, classe: 'fisico', grupo: 'Gangorra' },
+    { tipo: 'numero', id: `x${k}`, rotulo: 'Posição na tábua', simbolo: `x_${k}`, unidade: 'm', min: -2, max: 2, passo: 0.05, padrao: x, casas: 2, classe: 'fisico', grupo: 'Gangorra',
+      descricao: 'Do apoio até o centro da carga: negativa à esquerda, positiva à direita, zero sobre o eixo.' },
+  ]),
   // porta
   { tipo: 'numero', id: 'F', rotulo: 'Força', simbolo: 'F', unidade: 'N', min: 0, max: 40, passo: 0.5, padrao: 10, casas: 1, classe: 'fisico', grupo: 'Porta' },
   { tipo: 'numero', id: 'r', rotulo: 'Distância à dobradiça', simbolo: 'r', unidade: 'm', min: 0.05, max: PORTA.W, passo: 0.01, padrao: 0.85, casas: 2, classe: 'fisico', grupo: 'Porta',
@@ -41,7 +65,13 @@ export const parametros: EspecParam[] = [
 export const extrasPadrao: Extras = {};
 
 export function paramGangorra(v: Valores): ParamGangorra {
-  return { m1: v.m1 as number, d1: v.d1 as number, m2: v.m2 as number, d2: v.d2 as number };
+  const n = Math.min(MAX_CORPOS, Math.max(2, Math.round((v.corpos as number) ?? 2)));
+  const cargas = [
+    { m: v.m1 as number, x: -(v.d1 as number) },
+    { m: v.m2 as number, x: v.d2 as number },
+  ];
+  for (let k = 3; k <= n; k++) cargas.push({ m: v[`m${k}`] as number, x: v[`x${k}`] as number });
+  return { cargas };
 }
 
 export function paramPorta(v: Valores): ParamPorta {
@@ -104,13 +134,25 @@ const predefinicoes: Predefinicao[] = [
     id: 'leve-longe',
     titulo: 'A carga leve pode vencer a pesada?',
     convite: 'À esquerda, 30 kg perto do apoio; à direita, 20 kg na ponta. Preveja o lado que desce e toque em Soltar.',
-    valores: { cena: 'gangorra', m1: 30, d1: 1, m2: 20, d2: 2 },
+    valores: { cena: 'gangorra', corpos: 2, m1: 30, d1: 1, m2: 20, d2: 2 },
   },
   {
     id: 'equilibrar',
     titulo: 'Equilibre a gangorra',
     convite: 'Arraste a carga da direita pela tábua até a gangorra ficar parada ao ser solta. Compare as duas setas curvas.',
-    valores: { cena: 'gangorra', m1: 40, d1: 1.2, m2: 20, d2: 1.6 },
+    valores: { cena: 'gangorra', corpos: 2, m1: 40, d1: 1.2, m2: 20, d2: 1.6 },
+  },
+  {
+    id: 'terceiro',
+    titulo: 'Um terceiro corpo',
+    convite: 'Os mesmos 30 kg e 20 kg de antes, e agora 20 kg a 0,5 m à esquerda. Para que lado a gangorra vai? Preveja e toque em Soltar.',
+    valores: { cena: 'gangorra', corpos: 3, m1: 30, d1: 1, m2: 20, d2: 2, m3: 20, x3: -0.5 },
+  },
+  {
+    id: 'cinco',
+    titulo: 'Cinco corpos',
+    convite: 'Arraste só a carga 5, a pequena, até a gangorra ficar parada ao ser solta. Some as setas de cada lado antes de mexer.',
+    valores: { cena: 'gangorra', corpos: 5, m1: 30, d1: 1.5, m2: 40, d2: 1, m3: 20, x3: -0.5, m4: 10, x4: 2, m5: 10, x5: 0.5 },
   },
   {
     id: 'macaneta',
@@ -134,13 +176,17 @@ const predefinicoes: Predefinicao[] = [
 
 const observaveis: Observavel<SolucaoTorque>[] = [
   { id: 'tau1', rotulo: 'Torque do peso da esquerda', simbolo: '\\tau_1', unidade: 'N·m',
-    definicao: 'τ₁ = m₁·g·d₁ com a tábua na horizontal; positivo = anti-horário.', calcular: (s) => s.tg.t1 },
+    definicao: 'τ₁ = m₁·g·d₁ com a tábua na horizontal; positivo = anti-horário.', calcular: (s) => s.tg.porCarga[0] },
   { id: 'tau2', rotulo: 'Torque do peso da direita', simbolo: '\\tau_2', unidade: 'N·m',
-    definicao: 'τ₂ = −m₂·g·d₂ com a tábua na horizontal; negativo = horário.', calcular: (s) => s.tg.t2 },
+    definicao: 'τ₂ = −m₂·g·d₂ com a tábua na horizontal; negativo = horário.', calcular: (s) => s.tg.porCarga[1] },
+  { id: 'tau_anti', rotulo: 'Soma dos torques anti-horários', simbolo: '\\tau_{\\circlearrowleft}', unidade: 'N·m',
+    definicao: 'Soma dos torques dos pesos das cargas à esquerda do apoio, com a tábua na horizontal.', calcular: (s) => s.tg.anti },
+  { id: 'tau_hor', rotulo: 'Soma dos torques horários', simbolo: '\\tau_{\\circlearrowright}', unidade: 'N·m',
+    definicao: 'Soma dos torques dos pesos das cargas à direita do apoio, com a tábua na horizontal (negativa).', calcular: (s) => s.tg.horario },
   { id: 'soma_g', rotulo: 'Torque resultante na gangorra', simbolo: '\\Sigma\\tau', unidade: 'N·m',
-    definicao: 'τ₁ + τ₂ com a tábua na horizontal. Zero: a gangorra solta fica parada.', calcular: (s) => s.tg.soma },
+    definicao: 'Σ τ_k = −g·Σ m_k·x_k com a tábua na horizontal. Zero: a gangorra solta fica parada.', calcular: (s) => s.tg.soma },
   { id: 'I_g', rotulo: 'Momento de inércia da gangorra', simbolo: 'I', unidade: 'kg·m²',
-    definicao: 'M·L²/12 + m₁d₁² + m₂d₂².', calcular: (s) => s.Ig },
+    definicao: 'M·L²/12 + Σ m_k·x_k².', calcular: (s) => s.Ig },
   { id: 'alfa_g', rotulo: 'Aceleração angular ao soltar', simbolo: '\\alpha_0', unidade: 'rad/s²',
     definicao: 'Στ / I no instante em que a tábua é solta na horizontal.', calcular: (s) => s.tg.soma / s.Ig },
   { id: 't_chao', rotulo: 'Tempo até a ponta tocar o chão', simbolo: 't_c', unidade: 's',
@@ -161,7 +207,7 @@ export const torque: DefExperimento<SolucaoTorque> = {
   versao: 1,
   titulo: 'Torque',
   tituloCurto: 'Torque',
-  resumo: 'O que faz um corpo girar: força, distância ao eixo e direção, numa gangorra e numa porta.',
+  resumo: 'O que faz um corpo girar: força, distância ao eixo e direção, numa gangorra com até cinco corpos e numa porta.',
   parametros,
   extrasPadrao,
   predefinicoes,

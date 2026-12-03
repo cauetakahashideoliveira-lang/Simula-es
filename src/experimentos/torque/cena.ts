@@ -1,10 +1,11 @@
 /**
  * Torque — cena.
  *
- * Gangorra (vista lateral): tábua, apoio, chão, cargas arrastáveis, pesos,
- * braços de alavanca cotados no chão e uma seta curva por torque, todas
- * partindo do alto do eixo — a anti-horária para a esquerda, a horária para a
- * direita, como um cabo de guerra.
+ * Gangorra (vista lateral): tábua, apoio, chão, 2 a 5 cargas arrastáveis
+ * (empilhadas quando se sobrepõem), pesos, braços de alavanca cotados abaixo
+ * do chão (uma linha por carga) e uma seta curva por torque, partindo do alto
+ * do eixo — as anti-horárias para a esquerda e as horárias para a direita,
+ * emendadas uma na outra, como um cabo de guerra.
  *
  * Porta (vista de cima): dobradiça, porta, ponto de aplicação e ponta da força
  * arrastáveis, linha de ação, braço de alavanca perpendicular a ela, ângulo θ,
@@ -19,10 +20,12 @@ import { fmtFixo } from '../../nucleo/formato';
 import { cores, fontes, alfa as rgba } from '../../ui/tema';
 import { canvasParaBlob } from '../../ui/exportar';
 import type { MotorTorque } from './motor';
-import { paramGangorra, paramPorta } from './definicao';
-import { G, PORTA, TABUA, geometriaPorta, normalChao, torquePorta, torquesGangorra } from './modelo';
+import { campoPosicao, paramGangorra, paramPorta } from './definicao';
+import { G, PORTA, TABUA, geometriaPorta, normalChao, torquePorta, torquesGangorra, type ParamGangorra, type TorquesGangorra } from './modelo';
 
-export const COR_CARGA = [cores.serie2, cores.serie1] as const;
+/** cor de cada carga: azul, âmbar, rosa, verde-azulado, violeta */
+export const COR_CARGA = [cores.serie2, cores.serie1, cores.serie3, '#33b39a', '#a487f0'] as const;
+export const INDICE = ['₁', '₂', '₃', '₄', '₅'] as const;
 export const COR_FORCA = cores.alerta;
 export const COR_TORQUE_PORTA = cores.serie3;
 export const COR_BRACO = cores.construcao;
@@ -32,7 +35,7 @@ export const COR_NORMAL = cores.neutro;
 const ESC_PESO = 0.85 / (80 * G);
 /** m de seta por N na porta: 10 N medem 0,3 m */
 const ESC_FORCA = 0.03;
-/** graus de arco por N·m: gangorra 900 N·m → 90°; porta 10 N·m → 90° */
+/** graus de arco por N·m: gangorra 900 N·m → 90° (escala base); porta 10 N·m → 90° */
 const ESC_TORQUE_G = 90 / 900;
 const ESC_TORQUE_P = 90 / 10;
 const ARCO_MAX = 172;
@@ -40,7 +43,31 @@ const ARCO_MAX = 172;
 const MEIA = TABUA.L / 2;
 const ESPESSURA = 0.07;
 
-type IdAlca = 'carga1' | 'carga2' | 'ponto' | 'ponta';
+type IdAlca = `carga${number}` | 'ponto' | 'ponta';
+
+/**
+ * Fundo de escala de cada lado da gangorra (N·m): 1600 N·m, dobrado até caber o
+ * maior lado. Com duas cargas cabe sempre (80 kg · g · 2 m ≈ 1570 N·m); com
+ * mais, a escala só muda quando precisa, e é a mesma na balança e na cena.
+ * Usa os torques na horizontal, para não mudar durante a queda.
+ */
+export function fundoGangorra(t0: TorquesGangorra): number {
+  const maior = Math.max(t0.anti, -t0.horario);
+  let f = 1600;
+  while (maior > f * (1 + 1e-12)) f *= 2;
+  return f;
+}
+
+/** linhas de cota necessárias: uma por carga fora do eixo, no lado mais cheio */
+function linhasDeCota(p: ParamGangorra): number {
+  let e = 0;
+  let d = 0;
+  for (const q of p.cargas) {
+    if (q.x < 0) e++;
+    else if (q.x > 0) d++;
+  }
+  return Math.max(1, e, d);
+}
 /** retângulo em px: x, y, largura, altura */
 type Ret = [number, number, number, number];
 /** rótulo com posições candidatas (centro, em px), em ordem de preferência; w é a largura do texto */
@@ -148,12 +175,19 @@ export class CenaTorque {
     this.tam = w < 560 ? 12 : 13.5;
     const estreita = w < 560;
     const topo = estreita ? 44 : 50;
-    const base = estreita ? 52 : 60;
+    let base = estreita ? 52 : 60;
+    // cotas dos braços: uma linha a mais por carga extra do mesmo lado
+    if (this.cena === 'gangorra') base += (linhasDeCota(paramGangorra(this.motor.sessao.valores.peek())) - 1) * this.passoCota();
     const [x0, x1, y0, y1] = this.cena === 'porta' ? [-0.72, 1.42, -0.36, 1.24] : [-2.5, 2.5, -1.0, 1.12];
     this.esc = Math.max(10, Math.min((w - 20) / (x1 - x0), (h - topo - base) / (y1 - y0)));
     const sobraY = h - topo - base - (y1 - y0) * this.esc;
     this.ox = w / 2 - ((x0 + x1) / 2) * this.esc;
     this.oy = topo + Math.max(0, sobraY) / 2 + y1 * this.esc;
+  }
+
+  /** distância vertical (px) entre duas linhas de cota */
+  private passoCota() {
+    return 2 * this.tam + 8;
   }
 
   private X(x: number) {
@@ -165,18 +199,18 @@ export class CenaTorque {
 
   // ————— alças (também usadas pelos testes de navegador) —————
 
-  posicoesAlcas(): { id: IdAlca; x: number; y: number }[] {
+  posicoesAlcas(): { id: IdAlca; x: number; y: number; raio?: number }[] {
     this.layout(this.w, this.h);
     const v = this.motor.sessao.valores.peek();
     if (this.cena === 'gangorra') {
       const phi = this.motor.gangorra.phi;
       const c = Math.cos(phi);
       const s = Math.sin(phi);
-      const p = paramGangorra(v);
-      return [
-        { id: 'carga1', ...this.centroCarga(-p.d1, p.m1, c, s) },
-        { id: 'carga2', ...this.centroCarga(p.d2, p.m2, c, s) },
-      ];
+      return this.cargasCena(paramGangorra(v)).map((q) => ({
+        id: q.id,
+        ...this.centroCarga(q.x, q.lado, q.base, c, s),
+        raio: (q.lado * this.esc) / 2,
+      }));
     }
     const geo = geometriaPorta(paramPorta(v), this.motor.porta.phi);
     const F = v.F as number;
@@ -196,10 +230,26 @@ export class CenaTorque {
     return 0.2 + 0.2 * Math.sqrt(m / 80);
   }
 
-  /** centro (px) da caixa de uma carga apoiada na tábua, na posição s ao longo dela */
-  private centroCarga(sPos: number, m: number, c: number, s: number) {
-    const a = ESPESSURA / 2 + this.ladoCarga(m) / 2;
-    return { x: this.X(sPos * c - a * s), y: this.Y(sPos * s + a * c) };
+  /**
+   * Cargas como desenhadas: lado da caixa (m) e altura da base acima da tábua
+   * (m). Uma carga que se sobrepõe a uma anterior fica em cima dela; o peso
+   * continua agindo no ponto x da tábua (carga pontual no modelo).
+   */
+  private cargasCena(p: ParamGangorra) {
+    const out: { id: IdAlca; i: number; x: number; m: number; lado: number; base: number; cor: string; rot: string }[] = [];
+    p.cargas.forEach((q, i) => {
+      const lado = this.ladoCarga(q.m);
+      let base = 0;
+      for (const o of out) if (Math.abs(o.x - q.x) < (o.lado + lado) / 2 - 1e-9) base = Math.max(base, o.base + o.lado);
+      out.push({ id: `carga${i + 1}`, i, x: q.x, m: q.m, lado, base, cor: COR_CARGA[i], rot: `P${INDICE[i]}` });
+    });
+    return out;
+  }
+
+  /** centro (px) da caixa de uma carga apoiada na tábua (ou em outra carga), na posição x ao longo dela */
+  private centroCarga(x: number, lado: number, base: number, c: number, s: number) {
+    const a = ESPESSURA / 2 + base + lado / 2;
+    return { x: this.X(x * c - a * s), y: this.Y(x * s + a * c) };
   }
 
   // ————— interação —————
@@ -213,10 +263,8 @@ export class CenaTorque {
     const folga = toque ? 26 : 14;
     let melhor: IdAlca | null = null;
     let dm = Infinity;
-    const v = this.motor.sessao.valores.peek();
     for (const a of this.posicoesAlcas()) {
-      let raio = folga;
-      if (a.id === 'carga1' || a.id === 'carga2') raio += (this.ladoCarga(v[a.id === 'carga1' ? 'm1' : 'm2'] as number) * this.esc) / 2;
+      const raio = folga + (a.raio ?? 0);
       const d = Math.hypot(x - a.x, y - a.y);
       // empate (força nula: ponta sobre o ponto) fica com a ponta, para a força poder crescer
       if (d <= raio && d < dm - 0.5) {
@@ -266,12 +314,12 @@ export class CenaTorque {
     const wy = (this.oy - p.y) / this.esc;
     const s = this.motor.sessao;
     const arred = (x: number, passo: number) => Number((Math.round(x / passo) * passo).toFixed(6));
-    if (ar.id === 'carga1' || ar.id === 'carga2') {
+    if (ar.id.startsWith('carga')) {
       // projeta o ponteiro na direção da tábua
       const phi = this.motor.gangorra.phi;
       const pos = wx * Math.cos(phi) + wy * Math.sin(phi);
-      const d = ar.id === 'carga1' ? -pos : pos;
-      s.definir({ [ar.id === 'carga1' ? 'd1' : 'd2']: Math.min(2, Math.max(0.1, arred(d, 0.05))) });
+      const campo = campoPosicao(Number(ar.id.slice(5)) - 1);
+      s.definir({ [campo.id]: Math.min(campo.max, Math.max(campo.min, arred(campo.sinal * pos, 0.05))) });
     } else if (ar.id === 'ponto') {
       const phi = this.motor.porta.phi;
       const r = wx * Math.cos(phi) + wy * Math.sin(phi);
@@ -511,23 +559,36 @@ export class CenaTorque {
       ctx.stroke();
     }
 
-    // setas curvas dos torques: partem do alto do eixo, ↺ para a esquerda e ↻ para a direita
+    // setas curvas dos torques: partem do alto do eixo, ↺ para a esquerda e ↻ para a direita;
+    // as de um mesmo lado se emendam, e o arco de cada lado mede a soma
     const R = Math.max(36, 0.62 * esc);
-    const torques: { tau: number; cor: string; rot: string }[] = [
-      { tau: t.t1, cor: COR_CARGA[0], rot: 'τ₁' },
-      { tau: t.t2, cor: COR_CARGA[1], rot: 'τ₂' },
-    ];
-    const nc = normalChao(p, phi);
-    if (nc.N > 0) torques.push({ tau: nc.torque, cor: COR_NORMAL, rot: 'τ chão' });
-    // o torque do chão vai do lado oposto ao do peso que venceu: é desenhado mais para fora
-    torques.forEach((q, i) => {
-      if (q.tau === 0) return;
-      const span = Math.min(ARCO_MAX, Math.abs(q.tau) * ESC_TORQUE_G) * Math.sign(q.tau);
-      const Ri = i === 2 ? R + 12 : R;
-      this.arco(ctx, X(0), Y(0), Ri, 90, 90 + span, q.cor, i === 2 ? 2.5 : 3.5);
-      const af = rad(90 + span);
-      this.texto(ctx, q.rot, X(0) + (Ri + 15) * Math.cos(af), Y(0) - (Ri + 15) * Math.sin(af), q.cor, 'center', 600);
+    const kArco = (ESC_TORQUE_G * 1600) / fundoGangorra(torquesGangorra(p, 0));
+    const cargas = this.cargasCena(p);
+    const ponta = { anti: 90, hor: 90 };
+    cargas.forEach((q) => {
+      const tau = t.porCarga[q.i];
+      if (tau === 0) return;
+      const lado = tau > 0 ? 'anti' : 'hor';
+      const a0 = ponta[lado];
+      const fim = 90 + Math.sign(tau) * ARCO_MAX;
+      const a1 = tau > 0 ? Math.min(fim, a0 + tau * kArco) : Math.max(fim, a0 + tau * kArco);
+      ponta[lado] = a1;
+      this.arco(ctx, X(0), Y(0), R, a0, a1, q.cor, 3.5);
+      // rótulo no meio do trecho, se houver espaço para ele
+      if (Math.abs(a1 - a0) * (Math.PI / 180) * R >= tam * 1.6) {
+        const am = rad((a0 + a1) / 2);
+        this.texto(ctx, `τ${INDICE[q.i]}`, X(0) + (R + 15) * Math.cos(am), Y(0) - (R + 15) * Math.sin(am), q.cor, 'center', 600);
+      }
     });
+    const nc = normalChao(p, phi);
+    if (nc.N > 0) {
+      // o torque do chão vai do lado oposto ao do peso que venceu: é desenhado mais para fora
+      const span = Math.min(ARCO_MAX, Math.abs(nc.torque) * kArco) * Math.sign(nc.torque);
+      const Ri = R + 12;
+      this.arco(ctx, X(0), Y(0), Ri, 90, 90 + span, COR_NORMAL, 2.5);
+      const af = rad(90 + span);
+      this.texto(ctx, 'τ chão', X(0) + (Ri + 15) * Math.cos(af), Y(0) - (Ri + 15) * Math.sin(af), COR_NORMAL, 'center', 600);
+    }
 
     // eixo
     ctx.beginPath();
@@ -538,26 +599,33 @@ export class CenaTorque {
     ctx.lineWidth = 2;
     ctx.stroke();
 
-    // cargas, pesos e braços
-    const cargas = [
-      { sp: -p.d1, m: p.m1, cor: COR_CARGA[0], id: 'carga1' as const, rot: 'P₁', braco: t.braco1 },
-      { sp: p.d2, m: p.m2, cor: COR_CARGA[1], id: 'carga2' as const, rot: 'P₂', braco: t.braco2 },
-    ];
+    // braços: uma linha de cota por carga, as mais próximas do eixo em cima,
+    // para que a vertical de uma carga não cruze as cotas das mais próximas
+    const linha = new Map<number, number>();
+    for (const lado of [-1, 1]) {
+      cargas
+        .filter((q) => Math.sign(q.x) === lado)
+        .sort((a, b) => Math.abs(a.x) - Math.abs(b.x) || a.i - b.i)
+        .forEach((q, k) => linha.set(q.i, k));
+    }
     for (const q of cargas) {
-      const [bx, by] = ao(q.sp);
+      const k = linha.get(q.i);
+      if (k === undefined) continue; // sobre o eixo: braço zero
+      const yc = yCota + k * this.passoCota();
+      const [bx, by] = ao(q.x);
       // vertical do peso até a cota
-      this.tracejado(ctx, [[bx, by], [bx, yCota + 8]], rgba(q.cor, 0.7), 1, [3, 4]);
+      this.tracejado(ctx, [[bx, by], [bx, yc + 8]], rgba(q.cor, 0.7), 1, [3, 4]);
       // cota do braço de alavanca: distância horizontal entre o eixo e a vertical do peso
       ctx.strokeStyle = q.cor;
       ctx.lineWidth = 1.5;
       ctx.beginPath();
-      ctx.moveTo(X(0), yCota);
-      ctx.lineTo(bx, yCota);
-      ctx.moveTo(bx, yCota - 5);
-      ctx.lineTo(bx, yCota + 5);
+      ctx.moveTo(X(0), yc);
+      ctx.lineTo(bx, yc);
+      ctx.moveTo(bx, yc - 5);
+      ctx.lineTo(bx, yc + 5);
       ctx.stroke();
-      const lado = Math.sign(q.sp);
-      const txt = `braço ${fmtFixo(q.braco, 2)} m`;
+      const lado = Math.sign(q.x);
+      const txt = `braço ${fmtFixo(t.bracos[q.i], 2)} m`;
       ctx.font = `500 ${tam}px ${fontes.ui}`;
       const tw = ctx.measureText(txt).width;
       // rótulo centrado na cota, sem cruzar a vertical do eixo
@@ -565,13 +633,16 @@ export class CenaTorque {
       if (lado < 0) xc = Math.min(xc, X(0) - 8 - tw / 2);
       else xc = Math.max(xc, X(0) + 8 + tw / 2);
       xc = Math.max(6 + tw / 2, Math.min(w - 6 - tw / 2, xc));
-      this.texto(ctx, txt, xc, yCota + tam + 3, q.cor);
+      this.texto(ctx, txt, xc, yc + tam + 3, q.cor);
     }
+    // a linha vertical do eixo desce até a última cota
+    const nLinhas = linhasDeCota(p);
+    if (nLinhas > 1) this.tracejado(ctx, [[X(0), yCota + 8], [X(0), yCota + (nLinhas - 1) * this.passoCota() + 8]], rgba(cores.texto3, 0.9), 1, [3, 4]);
 
     for (const q of cargas) {
-      const lado = this.ladoCarga(q.m);
-      const a = ESPESSURA / 2;
-      const quad = [ao(q.sp - lado / 2, a), ao(q.sp + lado / 2, a), ao(q.sp + lado / 2, a + lado), ao(q.sp - lado / 2, a + lado)];
+      const a = ESPESSURA / 2 + q.base;
+      const L = q.lado;
+      const quad = [ao(q.x - L / 2, a), ao(q.x + L / 2, a), ao(q.x + L / 2, a + L), ao(q.x - L / 2, a + L)];
       ctx.beginPath();
       quad.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
       ctx.closePath();
@@ -580,25 +651,34 @@ export class CenaTorque {
       ctx.strokeStyle = q.cor;
       ctx.lineWidth = this.realce === q.id ? 2.6 : 1.6;
       ctx.stroke();
-      const cc = this.centroCarga(q.sp, q.m, c, s);
+      const cc = this.centroCarga(q.x, L, q.base, c, s);
       const txt = `${fmtFixo(q.m, 0)} kg`;
       ctx.font = `600 ${tam}px ${fontes.ui}`;
-      const dentro = ctx.measureText(txt).width + 6 < lado * esc;
+      const dentro = ctx.measureText(txt).width + 6 < L * esc;
+      // sem espaço dentro: acima da caixa, ou ao lado dela (para fora) se outra carga está em cima
+      const coberta = cargas.some((o) => o.base > q.base && Math.abs(o.x - q.x) < (o.lado + L) / 2 - 1e-9);
       if (dentro) this.texto(ctx, txt, cc.x, cc.y, cores.texto, 'center', 600);
-      else this.texto(ctx, txt, cc.x, cc.y - (lado * esc) / 2 - tam, cores.texto, 'center', 600);
+      else if (!coberta) this.texto(ctx, txt, cc.x, cc.y - (L * esc) / 2 - tam, cores.texto, 'center', 600);
+      else {
+        const fora = q.x < 0 ? -1 : 1;
+        this.texto(ctx, txt, cc.x + fora * ((L * esc) / 2 + 5), cc.y, cores.texto, fora < 0 ? 'right' : 'left', 600);
+      }
       if (this.realce === q.id) this.alca(ctx, cc.x, cc.y, true);
     }
 
-    // pesos: verticais, a partir do ponto da tábua onde cada carga se apoia
-    for (const q of cargas) {
-      const [bx, by] = ao(q.sp);
+    // pesos: verticais, a partir do ponto da tábua onde cada carga se apoia; as mais
+    // longas primeiro, para que a de uma carga empilhada apareça por cima
+    for (const q of [...cargas].sort((a, b) => b.m - a.m)) {
+      const [bx, by] = ao(q.x);
       const L = q.m * G * ESC_PESO * esc;
       this.seta(ctx, bx, by, bx, by + L, q.cor, 3);
       ctx.beginPath();
       ctx.arc(bx, by, 3.5, 0, 2 * Math.PI);
       ctx.fillStyle = q.cor;
       ctx.fill();
-      this.texto(ctx, q.rot, bx + (q.sp < 0 ? -12 : 12), by + L - 6, q.cor, q.sp < 0 ? 'right' : 'left', 600);
+      // rótulo para fora; a carga empilhada sobre outra põe o seu do outro lado da seta
+      const fora = (q.x < 0 ? -1 : 1) * (q.base > 0 ? -1 : 1);
+      this.texto(ctx, q.rot, bx + fora * 12, by + L - 6, q.cor, fora < 0 ? 'right' : 'left', 600);
     }
 
     // normal do chão na ponta apoiada
