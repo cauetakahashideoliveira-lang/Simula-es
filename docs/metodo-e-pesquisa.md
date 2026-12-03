@@ -5,7 +5,7 @@ Este documento registra como o estúdio foi construído numa sessão de agente d
 ## 1. Estado de entrega
 
 - Dois experimentos completos sobre o mesmo núcleo: **bancada de óptica** (estático, traçado de raios 3D em cônicas de revolução) e **osciladores acoplados** (dinâmico, integração numérica com histórico).
-- **149 testes científicos e do núcleo** (Vitest) e **84 testes de navegador** em três perfis (tablet paisagem, tablet retrato, desktop; 77 executam em cada rodada completa e 7 são específicos de um perfil).
+- **173 testes científicos e do núcleo** (Vitest) e **108 testes de navegador** em três perfis (tablet paisagem, tablet retrato, desktop; 101 executam em cada rodada completa e 7 são específicos de um perfil).
 - CI no GitHub Actions: tipos, testes, build, testes de navegador e publicação.
 - Publicação: build no ramo `gh-pages` a cada push; o GitHub Pages ainda precisa ser **ativado uma vez à mão** (§8). Uma cópia roda como Artifact no claude.ai (privada do dono).
 - Documentos: `README.md`, `CLAUDE.md`, `docs/novo-experimento.md`, `docs/verificacao.md`, `docs/desempenho.md` e este.

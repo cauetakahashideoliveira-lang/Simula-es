@@ -16,7 +16,9 @@ import { URL_PUBLICA, emArtefato } from './config';
 
 const sessoes = new Map<string, Sessao<any>>();
 const inicial = lerLink(location.hash);
-const ativo = signal(inicial && definicoes[inicial.experimento] ? inicial.experimento : ordem[0]);
+// sem link, abre o experimento pedido pela página (meta experimento-inicial, usado no Artifact) ou o primeiro
+const pedido = document.querySelector<HTMLMetaElement>('meta[name="experimento-inicial"]')?.content ?? '';
+const ativo = signal(inicial && definicoes[inicial.experimento] ? inicial.experimento : definicoes[pedido] ? pedido : ordem[0]);
 const acoes: Signal<Acoes> = signal({});
 const convite: PropsVista['convite'] = signal(null);
 let ultimoLink = '';

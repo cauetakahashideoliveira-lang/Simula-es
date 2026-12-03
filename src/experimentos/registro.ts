@@ -29,4 +29,5 @@ export interface PropsVista<Sol = any> {
 export const vistas: Record<string, () => Promise<{ default: ComponentType<PropsVista> }>> = {
   optica: () => import('./optica/Vista'),
   osciladores: () => import('./osciladores/Vista'),
+  torque: () => import('./torque/Vista'),
 };
