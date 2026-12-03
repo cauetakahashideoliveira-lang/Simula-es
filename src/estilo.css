@@ -85,7 +85,8 @@ button { cursor: pointer; }
 .barra .espaco { flex: 1; min-width: 4px; }
 .barra .sep { width: 1px; height: 22px; background: var(--linha); margin: 0 6px; flex: none; }
 
-.abas-exp { display: flex; align-self: stretch; gap: 2px; min-width: 0; }
+.abas-exp { display: flex; align-self: stretch; gap: 2px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.abas-exp::-webkit-scrollbar { display: none; }
 .abas-exp button {
   background: none;
   border: 0;
@@ -618,7 +619,8 @@ select.selecao {
 @media (max-width: 1020px) { .so-largo { display: none; } }
 @media (max-width: 700px) { .barra .marca span { display: none; } .barra .marca { margin-right: 2px; } }
 .abas-exp .t-curto { display: none; }
-@media (max-width: 760px) {
+/* com três experimentos, os títulos longos só cabem a partir de ~900 px */
+@media (max-width: 900px) {
   .abas-exp .t-longo { display: none; }
   .abas-exp .t-curto { display: inline; }
   .abas-exp button { padding: 0 9px; }
@@ -632,9 +634,46 @@ select.selecao {
 @media (max-width: 430px) {
   .barra .marca { display: none; }
   .barra .btn { min-width: 30px; padding: 0 5px; }
-  .abas-exp button { padding: 0 7px; }
+  .abas-exp button { padding: 0 5px; }
+  /* com três experimentos, os estados A/B saem da barra do telefone */
+  .barra .guardado { display: none; }
 }
 
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
+}
+
+/* ——— torque ——— */
+
+.exp-torque { --altura-instr: 176px; }
+@media (max-width: 560px) { .exp-torque { --altura-instr: 196px; } }
+.seletor-cena { position: absolute; right: 10px; top: 8px; z-index: 2; background: rgba(12, 15, 19, 0.94); border-radius: 7px; }
+.transporte .btn.acao { padding: 0 16px; font-weight: 600; color: var(--fundo); background: var(--texto); border-color: var(--texto); min-width: 92px; }
+.transporte .btn.acao:hover { background: #fff; color: var(--fundo); }
+.instr-torque .abas { align-items: center; padding: 0 12px; gap: 10px; }
+.instr-torque .titulo-instr { font-weight: 600; font-size: 13.5px; color: var(--texto); white-space: nowrap; }
+.instr-torque .sub-instr { font-size: 12.5px; color: var(--texto-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.instr-torque .corpo { overflow: hidden; }
+.balanca-area { flex: 1; min-width: 0; padding: 4px 12px 6px; overflow-y: auto; touch-action: pan-y; }
+.balanca svg { display: block; overflow: visible; font-family: inherit; }
+.balanca-area .legenda { margin: 0 0 2px; }
+.balanca-area .legenda i { border-radius: 1px; }
+.balanca-area .conta { color: var(--texto); }
+.balanca-area .conta b { font-weight: 600; color: var(--texto); }
+.balanca-area .frase { margin: 2px 0 0; font-size: 13.5px; color: var(--texto); line-height: 1.35; }
+.tentativas { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.tentativas th { font-weight: 500; color: var(--texto-3); text-align: right; padding: 1px 0; }
+.tentativas td { text-align: right; padding: 2px 0; border-top: 1px solid var(--linha); color: var(--texto-2); }
+.tentativas tr:first-child td { color: var(--texto); }
+.dica-lateral { font-size: 12.5px; color: var(--texto-3); margin: 6px 0 0; }
+.dica-painel { font-size: 12.5px; color: var(--texto-3); }
+.dica-painel.solta { padding: 10px 14px; }
+@media (max-width: 560px) {
+  .instr-torque .sub-instr { display: none; }
+  .instr-torque .corpo { flex-direction: column; overflow-y: auto; touch-action: pan-y; }
+  .instr-torque .balanca-area { flex: none; overflow: visible; padding: 2px 10px 6px; }
+  .instr-torque .lateral { width: auto; border-left: 0; border-top: 1px solid var(--linha); overflow: visible; padding: 4px 10px 8px; }
+}
+@media (max-width: 560px) and (orientation: portrait) {
+  .exp-torque { grid-template-rows: minmax(250px, 1fr) var(--altura-instr) minmax(150px, 30%); }
 }

@@ -31,11 +31,26 @@ A revisão independente também corrigiu um erro meu: eu havia escrito que a seg
 | Meio período de batimento: x₁ = 0 e resíduo de energia na massa 1 | expressão analítica derivada no teste | resíduo dentro de 2 % do previsto | 2 % |
 | Histórico como fonte única; relógio físico independente da taxa de quadros | — | retomar de um passo reproduz o futuro bit a bit; 60 Hz, 144 Hz e quadros irregulares dão os mesmos passos (±1) | igualdade exata |
 
+## Torque (`tests/torque.test.ts`)
+
+| Verificação | Referência | Resultado medido | Tolerância no teste |
+| --- | --- | --- | --- |
+| Porta abre 90° em t = √(2·(π/2)·I/(rF)) | cinemática com aceleração constante, I = 25·0,9²/3 escrito no teste | Verlet exato para torque constante; batente interpolado dentro do passo | 10⁻⁹ s |
+| Dobrar r (mesma F e θ) dobra τ e divide o tempo por √2 | invariante de escala | razão √2 até 10⁻⁹ | 9 casas |
+| θ = 0° e 180°: torque e braço nulos, porta parada | invariante | φ = 0 exato após 20 s | igualdade exata |
+| Braço desenhado ⊥ linha de ação e \|d\| = r·sen θ, em 20 combinações de φ e θ | produto vetorial e escalar escritos no teste | < 10⁻¹² m | 10⁻¹² |
+| Gangorra com m₁d₁ = m₂d₂ (inclusive 40·1,2 contra 20·2,4, que diferem em ponto flutuante) não gira | equilíbrio de torques | φ = ω = 0 exatos após 30 s | igualdade exata |
+| Tempo até a ponta tocar o chão | **quadratura independente** de √(I/2gk)·∫dφ/√sen φ (Simpson, 4000 intervalos, sem a singularidade) | atraso ≤ 1 passo (1 ms) | [−0,1; +1,1] ms |
+| Energia na descida (sem atrito) | ½Iω² + U, com U escrito no teste | < 10⁻⁵ J | 10⁻⁵ J |
+| Apoiada no chão: τ₁ + τ₂ + τ_normal = 0 | produto vetorial escrito no teste | < 10⁻⁹ N·m | 9 casas |
+
+No navegador (`e2e/torque.spec.ts`): soltar a gangorra desequilibrada e vê-la parar no chão do lado certo; arrastar a carga até equilibrar (uma entrada de desfazer) e vê-la parada ao soltar; pausar e continuar do mesmo ângulo; tempos de abertura da porta com r = 0,8 e 0,4 m na razão √2 e na tabela; θ = 0° sem movimento; arrastar a ponta da seta para 45° e 20 N e o ponto para r = 0,45 m, com o braço r·sen θ = 0,32 m na conta; trocar de cena preservando o estado de cada uma.
+
 ## Estado e reprodução (`tests/nucleo.test.ts`, e2e)
 
 Link e arquivo JSON fazem a viagem de ida e volta devolvendo os **mesmos doubles**, e portanto as mesmas medidas, nos dois experimentos. Nos testes de navegador o link é aberto numa sessão nova (sem armazenamento compartilhado) e compara parâmetros, extras, medidas e enquadramento por igualdade exata; nos osciladores, o instante (`passos`) e o estado naquele instante.
 
-## Navegador (`e2e/`, 84 testes em 3 projetos)
+## Navegador (`e2e/`, 105 testes em 3 projetos)
 
 Gestos reais enviados pelo protocolo do Chromium (toque de um e dois dedos) e pelo mouse: arrastar a borda do espelho, o anteparo (pelo pegador e pela linha), o ponto de incidência; tocar num raio; pinça em torno do foco; trocar só a superfície preservando abertura, anteparo, feixe, enquadramento e escala do gráfico; estados A/B; campo numérico com vírgula, domínio e entrada inválida; zoom de 2×10⁶ px/mm; exportação de PNG, CSV e JSON; rotação do tablet; modo de compatibilidade sem WebGL de ponto flutuante; puxar uma massa; tocar, pausar, passo; voltar no tempo pelo gráfico; comparação com o estado guardado nos quatro instrumentos, com os números do outro estado; descrição textual da cena para leitores de tela; funcionamento sem rede depois da primeira visita (service worker), inclusive do experimento que ainda não tinha sido aberto.
 

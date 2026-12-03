@@ -15,8 +15,8 @@ Container novo sem `graphify` ou sem `node_modules`: `bash scripts/ambiente.sh`.
 
 ```sh
 npm run dev                        # http://localhost:5173
-npm test                           # 149 testes científicos e do núcleo (Vitest, < 1 s)
-npm run test:e2e                   # build + 84 testes de navegador (Playwright, ~1,5 min)
+npm test                           # 163 testes científicos e do núcleo (Vitest, < 1 s)
+npm run test:e2e                   # build + 105 testes de navegador (Playwright, ~1,5 min)
 npm run build                      # tipos + build em dist/
 npm run medir -- optica a=120 x.prova=1          # grandezas sem renderizador
 node scripts/captura.mjs http://127.0.0.1:5173/ <pasta> '#/optica?f=1&e=1&a=150'
